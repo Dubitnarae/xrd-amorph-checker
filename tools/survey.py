@@ -19,7 +19,7 @@ SUMMARY_COLS = [
     "path", "folder", "file", "sha1", "format", "verdict", "alloy", "nano", "size_nm", "size_err_nm", "size_limit", "size_fwhm", "halo_center", "halo_fwhm", "halo_fwhm_l", "halo_fwhm_r",
     "eta1", "second_center", "chi2_red", "z_max", "z_max_at", "z_min", "z_min_at", "p_chance", "n_contam", "n_detect", "n_suspect", "matches",
     "dl_110", "broad_dbic", "broad_fwhm", "max_counts", "x0", "x1", "step", "n_points", "counting_time",
-    "refit_rounds", "a_A", "si_at", "review_hints", "reasons", "warnings", "error",
+    "refit_rounds", "a_A", "si_at", "trace_rel", "review_hints", "reasons", "warnings", "error",
 ]
 PEAK_COLS = ["sha1", "file", "two_theta", "z", "level", "height", "fwhm", "counted", "contaminant", "matches",
              "confidence", "halo_center"]
@@ -53,6 +53,7 @@ def _analyze(path: str) -> tuple[dict, list[dict]]:
         "refit_rounds": r.refit_rounds, "reasons": " / ".join(r.reasons), "warnings": " / ".join(r.warnings),
         "a_A": round(r.lattice["a_A"], 4) if r.lattice else "",
         "si_at": round(r.lattice["si_at"], 1) if r.lattice and r.lattice["si_at"] is not None else "",
+        "trace_rel": round(r.trace["rel_height"], 3) if r.trace else "",
         "review_hints": " / ".join(r.review_hints),
     })
     if h is not None:

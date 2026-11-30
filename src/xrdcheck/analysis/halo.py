@@ -17,6 +17,9 @@ MAIN_NAMES = ["A1", "c1", "w1L", "w1R", "eta1"]
 SECOND_NAMES = ["A2", "c2", "w2", "eta2"]
 
 
+FWHM_MAX_DEG = 15.0  # 주 halo 좌·우 FWHM 상한
+
+
 class HaloFitError(RuntimeError):
     pass
 
@@ -61,7 +64,12 @@ def fit_halo(x: np.ndarray, y: np.ndarray, wavelength_A: float, settings: dict,
     win = (x > lo) & (x < hi)
     if not win.any():
         raise HaloFitError("주 halo 탐색 구간에 데이터가 없습니다.")
-    c1 = float(x[win][np.argmax(ys[win])])
+    # 처음 중심: 구간 양 끝을 잇는 직선을 뺀 최댓값. 배경이 각도에 따라 크게 오르면 그냥 최댓값은 구간 끝에 잡혀
+    # 중심이 허용 경계(±center_bound)에 붙은 채 맞춰진다(v0.9.0)
+    xw, yw = x[win], ys[win]
+    k = max(len(xw) // 20, 1)
+    x0, x1, y0, y1 = xw[:k].mean(), xw[-k:].mean(), yw[:k].mean(), yw[-k:].mean()
+    c1 = float(xw[np.argmax(yw - (y0 + (y1 - y0) * (xw - x0) / (x1 - x0)))])
     blo, bhi = hs["baseline_range_deg"]
     base_win = (x > blo) & (x < bhi)
     base = float(np.percentile(ys[base_win] if base_win.sum() >= 20 else ys, 20))
@@ -75,15 +83,17 @@ def fit_halo(x: np.ndarray, y: np.ndarray, wavelength_A: float, settings: dict,
     p0 = [A1, c1, 6.0, 6.0, 0.5]
     fmin = hs["fwhm_min_deg"]  # 비정질 halo는 이보다 좁을 수 없음 — 나노결정 피크를 halo가 흡수하는 것을 막음
     lb = [0, c1 - cb, fmin, fmin, 0]
-    ub = [10 * A1 + 10, c1 + cb, 15, 15, 1]
+    ub = [10 * A1 + 10, c1 + cb, FWHM_MAX_DEG, FWHM_MAX_DEG, 1]
     if with_second:
         s_lo, s_hi = hs["second_range_deg"]
         p0 += [A1 * 0.15, (s_lo + s_hi) / 2, 10.0, 0.5]
         lb += [0, s_lo, 3, 0]
         ub += [5 * A1 + 10, s_hi, 25, 1]
     p0 += [base, 0.0, head, 8.0]
-    lb += [0, -5, 0, 0.5]
-    ub += [10 * base + 10, 5, 50 * A1 + 100, 40]
+    # 배경 기울기(counts/°) 한계는 배경 크기에 비례(v0.9.0). 고정 ±5 이면 배경이 수천 counts 인 측정에서 기울기를 못 따라간다
+    slope = max(5.0, 0.05 * base)
+    lb += [0, -slope, 0, 0.5]
+    ub += [10 * base + 10, slope, 50 * A1 + 100, 40]
     p0 = np.clip(p0, np.array(lb) + 1e-9, np.array(ub) - 1e-9)
 
     sigma = np.sqrt(np.maximum(y, 1))

@@ -22,6 +22,11 @@ def _peak_text(p) -> str:
 
 
 def build_sentence(r: AnalysisResult) -> str:
+    s = _sentence(r)
+    return f"{s} {r.trace['label']}." if r.trace else s
+
+
+def _sentence(r: AnalysisResult) -> str:
     v = r.verdict.value
     if r.halo is None:
         return f"{v} — " + " ".join(r.reasons)

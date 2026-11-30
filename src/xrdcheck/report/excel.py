@@ -69,6 +69,7 @@ def summary_row(r: AnalysisResult, dl_labels: list[str], reviews=None) -> dict:
         "합금계": r.alloy_system,
         "판정": r.verdict.value,
         "나노결정": (r.nano or {}).get("label", ""),
+        "미량 결정": (r.trace or {}).get("label", ""),
         **_size_cols(r),
         **_lattice_cols(r),
         "결과 문장": r.sentence,

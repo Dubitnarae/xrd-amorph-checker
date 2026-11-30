@@ -12,8 +12,8 @@ from xrdcheck.review import status_text
 
 KEY_ROLE = Qt.UserRole
 SORT_ROLE = Qt.UserRole + 1
-COLUMNS = ["시료명", "판정", "나노결정", "검토", "halo 2θ", "FWHM", "z최대", "경고"]
-COL_REVIEW, COL_WARN = 3, 7
+COLUMNS = ["시료명", "판정", "나노결정", "미량", "검토", "halo 2θ", "FWHM", "z최대", "경고"]
+COL_TRACE, COL_REVIEW, COL_WARN = 3, 4, 8
 REVIEW_ORDER = {"추천": 0, "": 3}  # ✗(틀림) 1, ✓(맞음) 2
 VERDICT_ORDER = {"비정질": 0, "결정상 의심": 1, "나노결정상 후보": 2, "결정상 검출": 3, "판정 불가": 4}
 _ICONS: dict[str, QIcon] = {}
@@ -95,6 +95,7 @@ class ResultTable(QTableWidget):
             (r.pattern.sample_name, r.pattern.sample_name.lower()),
             (v, VERDICT_ORDER.get(v, 9)),
             (_nano_short(r), _nano_short(r)),
+            (f"{r.trace['rel_height'] * 100:.0f}%" if r.trace else "", r.trace["rel_height"] if r.trace else 9.0),
             (status_text(r, review, r.review_hints), None),
             (f"{h.center:.2f}" if h else "-", h.center if h else None),
             (f"{h.fwhm:.2f}" if h else "-", h.fwhm if h else None),
@@ -114,6 +115,8 @@ class ResultTable(QTableWidget):
         badge.setBackground(QBrush(_tint(VERDICT_COLORS.get(v, "#616161"))))
         if r.nano:
             self.item(row, 2).setToolTip(r.nano["label"])
+        if r.trace:
+            self.item(row, COL_TRACE).setToolTip(r.trace["label"])
         self._style_review(row, r, review)
         if r.warnings:
             self.item(row, COL_WARN).setToolTip("\n".join(f"• {w}" for w in r.warnings))

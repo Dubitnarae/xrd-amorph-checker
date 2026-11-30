@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from xrdcheck.model import Peak, Verdict
+import numpy as np
+
+from xrdcheck.model import AnalysisResult, Peak, Verdict
 
 
 def decide(peaks: list[Peak]) -> tuple[Verdict, list[str]]:
@@ -34,3 +36,22 @@ def decide(peaks: list[Peak]) -> tuple[Verdict, list[str]]:
             reasons.append("의심 구간 피크: " + ", ".join(f"{p.two_theta:.2f}°(z {p.z:.1f})" for p in sus))
         return Verdict.SUSPECT, reasons
     return Verdict.AMORPHOUS, ["의심 기준 이상의 협폭 피크 없음"]
+
+
+def trace_crystal(r: AnalysisResult, settings: dict) -> dict | None:
+    """미량 결정: 결정상(검출·나노결정상 후보)인데 세는 검출 피크가 1개뿐이고 그 높이가 주 halo 높이의
+    trace.max_rel_height 배 미만인 경우. 판정은 그대로 두고 표시만 한다(사용자 결정 2026-11-30)."""
+    if r.verdict not in (Verdict.DETECTED, Verdict.NANO) or r.halo is None:
+        return None
+    sig = [p for p in r.counted_peaks if p.significant]
+    if len(sig) != 1:
+        return None
+    pk = sig[0]
+    halo = float(np.interp(pk.two_theta, r.pattern.two_theta, r.halo.components["주 halo"]))
+    if halo <= 0:
+        return None
+    rel = pk.height / halo
+    if rel >= settings.get("trace", {}).get("max_rel_height", 1.0):
+        return None
+    return {"two_theta": pk.two_theta, "rel_height": rel,
+            "label": f"미량 결정(피크 1개 {pk.two_theta:.2f}°, halo 대비 높이 {rel * 100:.0f}%)"}

@@ -143,6 +143,7 @@ class AnalysisResult:
     broad: dict | None = None
     nano: dict | None = None  # 나노결정 판정(analysis/nano.py)
     lattice: dict | None = None  # α-Fe(Si) 격자상수·Si 함량(참고, analysis/lattice.py)
+    trace: dict | None = None  # 미량 결정(검출 피크 1개, halo 대비 낮음 — analysis/verdict.py trace_crystal)
     review_hints: list[str] = field(default_factory=list)  # 사람이 확인하면 좋은 이유(review.py)
     alloy_system: str = ""  # 판별한 합금계 표시명(예: "Fe계")
     phase_lines: list[dict] = field(default_factory=list, repr=False)  # 그래프용 상 기준선

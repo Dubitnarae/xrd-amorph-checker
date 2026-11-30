@@ -48,8 +48,9 @@ def test_open_folder_shows_verdict(window, qtbot, sample_file):
     assert w.table.rowCount() == 1
     assert w.table.item(0, 1).text() == "비정질"
     assert w.table.item(0, 2).text() == ""  # 비정질이면 나노결정 칸은 비움
-    assert w.table.item(0, 3).text() == ""  # 비정질·경계 아님 → 검토 추천 없음
-    assert w.table.item(0, 4).text() == "44.76"
+    assert w.table.item(0, 3).text() == ""  # 비정질 → 미량 결정 칸 비움
+    assert w.table.item(0, 4).text() == ""  # 비정질·경계 아님 → 검토 추천 없음
+    assert w.table.item(0, 5).text() == "44.76"
     assert w.table.selected_keys()  # 첫 결과가 자동 선택됨
     html = w.detail.toPlainText()
     assert "비정질" in html and "검출한계" in html and "α-Fe(110)" in html
@@ -200,12 +201,12 @@ def test_review_mark_filter_accuracy_export(window, qtbot, two_samples, tmp_path
     w.table.selectRow(0)
     first = w.current_result()
     assert w.mark_review(None) == 1  # 판정 맞음
-    assert w.table.item(0, 3).text() == "✓ 맞음"
+    assert w.table.item(0, 4).text() == "✓ 맞음"
     w.table.selectRow(1)
     second = w.current_result()
     w.mark_review("결정상 검출")  # 틀림 — 실제는 결정상 검출
     row = w.table._row_of(result_key(second))
-    assert w.table.item(row, 3).text() == "✗ → 결정상 검출"
+    assert w.table.item(row, 4).text() == "✗ → 결정상 검출"
     assert "내 판정: 결정상 검출" in w.detail.toPlainText()
     w.edit_review_memo("메모 시험")
     assert w.reviews.get(second)["memo"] == "메모 시험"

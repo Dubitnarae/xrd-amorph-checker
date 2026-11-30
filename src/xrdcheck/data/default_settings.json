@@ -28,9 +28,13 @@
     "null_simulations": 2000,
     "null_seed": 0
   },
+  "trace": {
+    "max_rel_height": 1.0
+  },
   "refit": {
     "max_rounds": 2,
-    "mask_fwhm_multiple": 3.0
+    "mask_fwhm_multiple": 3.0,
+    "mask_max_half_deg": 1.0
   },
   "peak_refine": {
     "window_deg": 0.6,
