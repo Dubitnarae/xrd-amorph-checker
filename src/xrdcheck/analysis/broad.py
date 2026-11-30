@@ -31,8 +31,9 @@ def broad_indicator(x, y, fit: HaloFit, line_2theta: float, wavelength_A: float,
     lb = [-np.inf] * k + [0, line_2theta - win, fw_lo]
     ub = [np.inf] * k + [500, line_2theta + win, fw_hi]
     sigma = np.sqrt(np.maximum(y, 1))
+    # 참고값이라 반복 한도를 낮게: 정상 파일은 99%가 2000번 안에 끝나고, 넘는 건 대부분 끝내 실패하며 파일 하나에 몇 분씩 걸렸다(v0.9.1)
     try:
-        q, _ = curve_fit(model, x[mask], y[mask], p0=p0, bounds=(lb, ub), sigma=sigma[mask], maxfev=40000)
+        q, _ = curve_fit(model, x[mask], y[mask], p0=p0, bounds=(lb, ub), sigma=sigma[mask], maxfev=3000)
     except (RuntimeError, ValueError):
         return None
     chi2 = float(np.sum(((y[mask] - model(x[mask], *q)) / sigma[mask]) ** 2))
