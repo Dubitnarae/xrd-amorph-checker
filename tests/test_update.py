@@ -158,3 +158,22 @@ def test_gui_check_failure_is_quiet(qtbot, tmp_path):
     worker = w.check_updates(silent=True)
     qtbot.waitUntil(lambda: not worker.isRunning() and w.update_error is not None, timeout=10000)
     assert w.available_release is None
+
+
+
+def test_gui_update_installs_after_download(qtbot, tmp_path, monkeypatch):
+    """내려받기가 끝나면 진행 창을 닫아도 '취소'로 보지 않고 설치로 넘어간다."""
+    from xrdcheck.gui import main_window as mw
+
+    launched = []
+    monkeypatch.setattr(updater, "can_self_update", lambda: (True, ""))
+    monkeypatch.setattr(updater, "prepare", lambda rel, progress=None: tmp_path)
+    monkeypatch.setattr(updater, "install_dir", lambda: tmp_path / "설치")
+    monkeypatch.setattr(updater, "launch_apply", lambda new, target: launched.append((new, target)))
+    monkeypatch.setattr(mw.QMessageBox, "information", lambda *a, **k: None)
+    monkeypatch.setattr(mw.QApplication, "quit", lambda *a: None)
+    w = mw.MainWindow(config_dir=tmp_path, show_dialogs=False)
+    qtbot.addWidget(w)
+    w.start_update(updater.Release("99.0.0", "", "", None))
+    qtbot.waitUntil(lambda: bool(launched), timeout=5000)
+    assert launched == [(tmp_path, tmp_path / "설치")]
