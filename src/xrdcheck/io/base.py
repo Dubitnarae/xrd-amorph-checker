@@ -124,8 +124,9 @@ def _sibling_rtf(path: Path) -> Path | None:
 
 
 def load_pattern(path: str | Path, *, user_date: dt.date | None = None, read_rtf: bool = True,
-                 filename_regex: str | None = None) -> Pattern:
-    """확장자와 내용을 보고 알맞은 파서로 읽은 뒤, 같은 이름의 RTF 메타와 측정일을 붙인다."""
+                 filename_regex: str | None = None, columns: tuple[int, int] | None = None) -> Pattern:
+    """확장자와 내용을 보고 알맞은 파서로 읽은 뒤, 같은 이름의 RTF 메타와 측정일을 붙인다.
+    columns=(2θ 열, 강도 열) 0부터 — 글자 파일(.csv·.xy 등)에서 열을 직접 고를 때. .xrdml·.rasx 는 무시."""
     path = Path(path)
     suffix = path.suffix.lower()
     if suffix == ".rtf":
@@ -136,9 +137,9 @@ def load_pattern(path: str | Path, *, user_date: dt.date | None = None, read_rtf
         p = read_rasx(path)
     elif suffix == ".csv":
         head = path.read_text(encoding="cp1252", errors="replace")
-        p = read_xpert_csv(path) if is_xpert_csv(head) else read_generic_xy(path)
+        p = read_xpert_csv(path, columns) if is_xpert_csv(head) else read_generic_xy(path, columns)
     elif suffix in SUPPORTED_SUFFIXES:
-        p = read_generic_xy(path)
+        p = read_generic_xy(path, columns)
     else:
         raise UnsupportedFileError(f"지원하지 않는 파일 형식입니다({path.suffix}): {path.name}")
 

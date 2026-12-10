@@ -261,3 +261,36 @@ def test_sample_files_are_not_modified(sample_file, tmp_path):
 )
 def test_date_from_filename_user_regex(name, regex, expected_date):
     assert date_from_filename(name, regex) == expected_date
+
+
+def _xpert_3col(tmp_path):
+    rows = "\n".join(f"{20 + 0.02 * i:.5f}, 75.990, {60 + i}.0" for i in range(20))
+    path = tmp_path / "three-241227.csv"
+    path.write_text("[Measurement conditions]\nK-Alpha1 wavelength,1.5405980\n[Scan points]\n"
+                    "Angle, TimePerStep, Intensity\n" + rows, encoding="cp1252")
+    return path
+
+
+def test_xpert_csv_time_per_step_column_skipped(tmp_path):
+    p = load_pattern(_xpert_3col(tmp_path))  # 예전엔 2번째 열(75.99)을 강도로 읽음
+    assert p.counts[0] == 60 and p.counts[-1] == 79
+    assert p.meta["xy_columns"] == [0, 2]
+
+
+def test_columns_chosen_by_hand(tmp_path):
+    p = load_pattern(_xpert_3col(tmp_path), columns=(0, 1))
+    assert np.all(p.counts == 75.99)
+    path = tmp_path / "three.xy"
+    path.write_text("\n".join(f"{i} {20 + i} {100 + i}" for i in range(12)), encoding="utf-8")
+    p = load_pattern(path, columns=(1, 2))
+    assert p.two_theta[0] == 20 and p.counts[0] == 100
+    with pytest.raises(GenericXyError):
+        load_pattern(path, columns=(0, 3))
+
+
+def test_generic_header_names_pick_intensity(tmp_path):
+    path = tmp_path / "named.txt"
+    path.write_text("Angle\tTime per step\tIntensity\n" + "\n".join(f"{20 + i}\t1.5\t{50 + i}" for i in range(12)),
+                    encoding="utf-8")
+    p = load_pattern(path)
+    assert p.counts[0] == 50 and p.meta["column_names"][1] == "Time per step"

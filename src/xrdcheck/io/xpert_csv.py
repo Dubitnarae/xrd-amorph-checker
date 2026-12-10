@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
+from xrdcheck.io.generic_xy import pick_columns, split_names
 from xrdcheck.model import CU_KALPHA1_A, Pattern
 
 
@@ -25,7 +26,8 @@ def _num(meta: dict, key: str) -> float | None:
         return None
 
 
-def read_xpert_csv(path: str | Path) -> Pattern:
+def read_xpert_csv(path: str | Path, columns: tuple[int, int] | None = None) -> Pattern:
+    """columns=(2θ 열, 강도 열) 0부터. 없으면 열 이름 줄로 고름 — 'Angle, TimePerStep, Intensity' 형식은 1·3번째."""
     path = Path(path)
     text = path.read_text(encoding="cp1252", errors="replace")
     if not is_xpert_csv(text):
@@ -47,14 +49,18 @@ def read_xpert_csv(path: str | Path) -> Pattern:
     if data_start is None:
         raise XpertCsvError(f"데이터 시작 줄(Angle,Intensity)을 찾지 못했습니다: {path.name}")
 
+    names = split_names(meta["_columns"])
+    if columns is None:
+        columns = pick_columns(names)
+    if max(columns) >= len(names):
+        raise XpertCsvError(f"{max(columns) + 1}번째 열이 없습니다(데이터 {len(names)}열): {path.name}")
+    meta["column_names"], meta["xy_columns"] = names, list(columns)
     rows = []
     for line in lines[data_start:]:
         parts = line.split(",")
-        if len(parts) < 2:
-            continue
         try:
-            rows.append((float(parts[0]), float(parts[1])))
-        except ValueError:
+            rows.append((float(parts[columns[0]]), float(parts[columns[1]])))
+        except (ValueError, IndexError):
             continue
     if not rows:
         raise XpertCsvError(f"측정 데이터가 없습니다: {path.name}")

@@ -27,19 +27,48 @@ def _read_text(path: Path) -> str:
     return raw.decode("latin-1")
 
 
-def read_generic_xy(path: str | Path) -> Pattern:
-    """숫자 두 개 이상으로 시작하는 줄만 데이터로 읽고, 나머지(머리말·주석)는 건너뛴다."""
+_X_NAMES = ("angle", "2theta", "2-theta", "2θ", "two_theta", "pos")
+_Y_NAMES = ("intens", "count", "cps")
+
+
+def split_names(line: str) -> list[str]:
+    """열 이름 줄 나누기 — 쉼표·세미콜론·탭이 있으면 그것으로(이름 속 빈칸 유지), 없으면 빈칸으로."""
+    return [n for n in re.split(r"\s*[,;\t]\s*" if re.search(r"[,;\t]", line) else r"\s+", line.strip()) if n]
+
+
+def pick_columns(names: list[str]) -> tuple[int, int]:
+    """열 이름에서 (2θ 열, 강도 열) 번호. 예: 'Angle, TimePerStep, Intensity' → (0, 2). 이름으로 못 찾으면 0·1번째."""
+    low = [n.strip().lower() for n in names]
+    x = next((i for i, n in enumerate(low) if n.startswith(_X_NAMES)), 0)
+    y = next((i for i, n in enumerate(low) if i != x and any(k in n for k in _Y_NAMES)), 1 if x != 1 else 0)
+    return x, y
+
+
+def read_generic_xy(path: str | Path, columns: tuple[int, int] | None = None) -> Pattern:
+    """숫자 두 개 이상으로 시작하는 줄만 데이터로 읽고, 나머지(머리말·주석)는 건너뛴다.
+    columns=(2θ 열, 강도 열) 0부터. 없으면 데이터 바로 위 열 이름 줄로 고르고, 이름이 없으면 0·1번째."""
     path = Path(path)
-    rows = []
+    rows, names, ncols = [], [], 0
     for line in _read_text(path).splitlines():
         s = line.strip()
         if not s or s[0] in "#;!'\"":
             continue
-        parts = _SPLIT.split(s)
         try:
-            rows.append((float(parts[0]), float(parts[1])))
-        except (ValueError, IndexError):
+            vals = [float(v) for v in _SPLIT.split(s) if v]
+        except ValueError:
+            if not rows:  # 데이터 앞 마지막 글자 줄 = 열 이름 후보
+                names = split_names(s)
             continue
+        if len(vals) < 2:
+            continue
+        if not rows:
+            ncols = len(vals)
+            if columns is None:
+                columns = pick_columns(names) if len(names) == ncols else (0, 1)
+            if max(columns) >= ncols:
+                raise GenericXyError(f"{max(columns) + 1}번째 열이 없습니다(데이터 {ncols}열): {path.name}")
+        if len(vals) > max(columns):
+            rows.append((vals[columns[0]], vals[columns[1]]))
     if len(rows) < MIN_POINTS:
         raise GenericXyError(f"2열 숫자 데이터가 {len(rows)}줄뿐입니다(최소 {MIN_POINTS}줄): {path.name}")
 
@@ -50,6 +79,8 @@ def read_generic_xy(path: str | Path) -> Pattern:
         source_path=path,
         file_format="generic_xy",
         sample_name=path.stem,
+        meta={"column_names": names if len(names) == ncols else [f"{i + 1}열" for i in range(ncols)],
+              "xy_columns": list(columns)},
     )
     if np.any(np.diff(p.two_theta) <= 0):
         order = np.argsort(p.two_theta, kind="stable")
